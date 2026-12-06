@@ -1,0 +1,25 @@
+{
+  "filters": {
+    "locations": ["serra", "vitoria", "vila velha", "espirito santo", "remoto"],
+    "keywords": ["python", "suporte", "desenvolvimento", "redes", "qa", "dados", "ti"],
+    "levels": ["junior", "jr", "assistente", "tecnico", "entry level"],
+    "work_modes": ["presencial", "hibrido", "remoto"],
+    "exclude": ["senior", "gerente", "diretor", "estagio", "estagiario"],
+    "keyword_fields": ["title", "description"],
+    "allow_unknown_location": false,
+    "allow_unknown_level": true
+  },
+  "runtime": {
+    "timezone": "America/Sao_Paulo",
+    "log_level": "INFO",
+    "http_timeout_seconds": 15,
+    "http_retries": 2,
+    "run_timeout_seconds": 600
+  },
+  "notifications": {
+    "max_per_run": 20,
+    "send_interval_seconds": 1,
+    "max_attempts": 5,
+    "telegram_timeout_seconds": 10
+  }
+}
