@@ -5,8 +5,8 @@ Monitor pessoal de oportunidades de emprego. Documentação completa em
 
 ## Estado
 
-M0–M2 concluídos: esqueleto, configuração validada, logging com `run_id`,
-modelo de vaga e banco SQLite com deduplicação.
+M0–M3 concluídos: esqueleto, configuração validada, logging com `run_id`,
+modelo de vaga, banco SQLite com deduplicação e filtros de vaga.
 
 ## Requisitos
 
