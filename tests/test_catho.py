@@ -75,6 +75,11 @@ def test_parse_html_sem_cards_devolve_lista_vazia() -> None:
         ("Publicada em 10/12", HOJE, "2026-12-10"),
         # virada de ano: data no "futuro" é do ano passado
         ("Publicada em 28/12", date(2027, 1, 2), "2026-12-28"),
+        # tolerância: até 2 dias no futuro continua no ano corrente
+        ("Publicada em 11/12", HOJE, "2026-12-11"),
+        ("Publicada em 12/12", HOJE, "2026-12-12"),
+        ("Publicada em 13/12", HOJE, "2025-12-13"),
+        ("Publicada em 01/01", date(2026, 12, 31), "2026-01-01"),
         ("Publicada Ontem", date(2027, 1, 1), "2026-12-31"),
         # 29/02 em ano sem bissexto: usa o ano anterior, se for bissexto
         ("Publicada em 29/02", date(2029, 3, 1), "2028-02-29"),

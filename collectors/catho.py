@@ -17,8 +17,9 @@ Card (article.offer):
               "Publicada em 07/12" (sem ano) / "Atualizada ..."
 Não há modalidade nem descrição na lista.
 
-Data sem ano: usa o ano corrente; se cair no futuro, é do ano passado
-(ex.: "28/12" lido em 02/01 vira dezembro do ano anterior).
+Data sem ano (D62): usa o ano corrente; se cair mais de 2 dias no futuro,
+é do ano passado (ex.: "28/12" lido em 02/01 vira dezembro do ano anterior,
+mas "11/12" lido em 10/12 continua no ano corrente).
 O site não usa busca por termo aqui: `search_terms` é ignorado (D50).
 """
 
@@ -41,6 +42,9 @@ logger = logging.getLogger(__name__)
 SITE_URL = "https://www.catho.com.br"
 STATE = "Espírito Santo"
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
+# Relógio atrasado ou fuso diferente perto da meia-noite pode mostrar
+# uma data um pouco "no futuro"; isso não deve virar o ano anterior.
+FUTURE_TOLERANCE_DAYS = 2
 CITY_PAGES = {
     city: f"{SITE_URL}/vagas/es/{city}/" for city in ("vitoria", "serra", "vila-velha")
 }
@@ -77,12 +81,13 @@ def parse_date(label: str, today: date) -> str | None:
         return (today - timedelta(days=1)).isoformat()
 
     day, month = int(match.group(2)), int(match.group(3))
+    latest_allowed = today + timedelta(days=FUTURE_TOLERANCE_DAYS)
     for year in (today.year, today.year - 1):
         try:
             candidate = date(year, month, day)
         except ValueError:
             continue
-        if candidate <= today:
+        if candidate <= latest_allowed:
             return candidate.isoformat()
     return None
 
