@@ -10,6 +10,7 @@ from models import Job, SendResult
 
 def make_config() -> dict:
     return {
+        "search": {"terms": ["python", "suporte"]},
         "filters": {
             "locations": ["serra", "vitoria", "remoto"],
             "keywords": ["python", "ti"],
@@ -92,7 +93,8 @@ def test_ciclo_completo_grava_e_notifica(db: Database) -> None:
         failed_notifications=0,
         duration_seconds=stats.duration_seconds,
     )
-    assert recebidos == [["python", "ti"]]
+    # coletores recebem search.terms, não filters.keywords
+    assert recebidos == [["python", "suporte"]]
     assert notifier.calls[0][0].title == "Desenvolvedor Python Júnior"
 
     row = db.connection.execute("SELECT * FROM jobs").fetchone()

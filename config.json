@@ -1,10 +1,16 @@
 {
+  "search": {
+    "terms": ["python", "suporte", "desenvolvimento", "redes", "qa", "dados", "ti"]
+  },
   "filters": {
-    "locations": ["serra", "vitoria", "vila velha", "espirito santo", "remoto"],
-    "keywords": ["python", "suporte", "desenvolvimento", "redes", "qa", "dados", "ti"],
+    "locations": [
+      "espirito santo", "es", "remoto",
+      "serra", "vitoria", "vila velha", "cariacica", "viana", "guarapari"
+    ],
+    "keywords": [],
     "levels": ["junior", "jr", "assistente", "tecnico", "entry level"],
     "work_modes": ["presencial", "hibrido", "remoto"],
-    "exclude": ["senior", "gerente", "diretor"],
+    "exclude": [],
     "keyword_fields": ["title", "description"],
     "allow_unknown_location": false,
     "allow_unknown_level": true

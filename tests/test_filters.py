@@ -180,6 +180,22 @@ def test_lista_de_exclusao_vazia_e_permitida() -> None:
     assert rejection_reason(job, config) is None
 
 
+def test_keywords_vazia_aceita_qualquer_area() -> None:
+    config = make_config()
+    config["filters"]["keywords"] = []
+    job = make_job(title="Auxiliar Administrativo")
+
+    assert rejection_reason(job, config) is None
+
+
+def test_keywords_vazia_mantem_as_outras_regras() -> None:
+    config = make_config()
+    config["filters"]["keywords"] = []
+
+    assert rejection_reason(make_job(title="Gerente Comercial"), config) == "termo excluído"
+    assert rejection_reason(make_job(location="Cariacica"), config) == "fora da região"
+
+
 def test_filter_jobs_preserva_ordem_e_so_aprovadas() -> None:
     config = make_config()
     jobs = [

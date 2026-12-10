@@ -40,11 +40,12 @@ def rejection_reason(job: Job, config: dict) -> str | None:
     elif not _matches_any(location_text, rules["locations"]):
         return "fora da região"
 
-    keyword_text = " ".join(
-        getattr(job, field, "") or "" for field in rules["keyword_fields"]
-    )
-    if not _matches_any(_tokens(keyword_text), rules["keywords"]):
-        return "sem palavra-chave"
+    if rules["keywords"]:
+        keyword_text = " ".join(
+            getattr(job, field, "") or "" for field in rules["keyword_fields"]
+        )
+        if not _matches_any(_tokens(keyword_text), rules["keywords"]):
+            return "sem palavra-chave"
 
     if not _matches_any(_tokens(job.title), rules["levels"]):
         if not rules["allow_unknown_level"]:

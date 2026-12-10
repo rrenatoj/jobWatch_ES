@@ -8,6 +8,7 @@ from config import ConfigError, load_config
 
 def base_config() -> dict:
     return {
+        "search": {"terms": ["python", "suporte"]},
         "filters": {
             "locations": ["serra", "vitoria"],
             "keywords": ["python", "suporte"],
@@ -97,3 +98,23 @@ def test_log_level_normalizado(tmp_path: Path) -> None:
     data["runtime"]["log_level"] = "debug"
     config = load_config(write_config(tmp_path, data))
     assert config["runtime"]["log_level"] == "DEBUG"
+
+
+def test_search_terms_obrigatorio(tmp_path: Path) -> None:
+    data = base_config()
+    del data["search"]
+    with pytest.raises(ConfigError, match="search"):
+        load_config(write_config(tmp_path, data))
+
+
+def test_search_terms_nao_pode_ser_vazio(tmp_path: Path) -> None:
+    data = base_config()
+    data["search"]["terms"] = []
+    with pytest.raises(ConfigError, match=r"search\.terms"):
+        load_config(write_config(tmp_path, data))
+
+
+def test_keywords_vazia_e_permitida(tmp_path: Path) -> None:
+    data = base_config()
+    data["filters"]["keywords"] = []
+    assert load_config(write_config(tmp_path, data))["filters"]["keywords"] == []

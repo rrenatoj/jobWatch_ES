@@ -48,12 +48,12 @@ def run_cycle(
     log = logging.getLogger("main")
     stats = CycleStats()
     started = time.monotonic()
-    keywords = config["filters"]["keywords"]
+    search_terms = config["search"]["terms"]
 
     collected: list[Job] = []
     for name, collect in collectors.items():
         try:
-            jobs = collect(keywords)
+            jobs = collect(search_terms)
         except Exception as exc:
             stats.sources_failed += 1
             log.warning("coletor %s falhou: %s", name, exc)

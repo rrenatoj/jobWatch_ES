@@ -34,10 +34,12 @@ def load_config(path: str | Path = "config.json") -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ConfigError("a raiz do config deve ser um objeto JSON")
 
+    search = _section(data, "search")
     filters = _section(data, "filters")
     runtime = _section(data, "runtime")
     notifications = _section(data, "notifications")
 
+    _string_list(search, "search", "terms")
     _validate_filters(filters)
     _validate_runtime(runtime)
     _validate_notifications(notifications)
@@ -105,7 +107,8 @@ def _number(parent: dict[str, Any], parent_name: str, key: str, minimum: float) 
 
 def _validate_filters(config: dict[str, Any]) -> None:
     _string_list(config, "filters", "locations")
-    _string_list(config, "filters", "keywords")
+    # vazia = sem exigência de palavra-chave (aceita qualquer vaga)
+    _string_list(config, "filters", "keywords", allow_empty=True)
     _string_list(config, "filters", "levels")
     _string_list(config, "filters", "work_modes", allowed=ALLOWED_WORK_MODES)
     _string_list(config, "filters", "exclude", allow_empty=True)
