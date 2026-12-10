@@ -4,7 +4,7 @@
     "keywords": ["python", "suporte", "desenvolvimento", "redes", "qa", "dados", "ti"],
     "levels": ["junior", "jr", "assistente", "tecnico", "entry level"],
     "work_modes": ["presencial", "hibrido", "remoto"],
-    "exclude": ["senior", "gerente", "diretor", "estagio", "estagiario"],
+    "exclude": ["senior", "gerente", "diretor"],
     "keyword_fields": ["title", "description"],
     "allow_unknown_location": false,
     "allow_unknown_level": true
