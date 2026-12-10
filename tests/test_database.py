@@ -33,7 +33,7 @@ def db(tmp_path: Path) -> Database:
     database.close()
 
 
-def test_schema_criado_na_versao_1(tmp_path: Path) -> None:
+def test_schema_criado_na_versao_atual(tmp_path: Path) -> None:
     with Database(tmp_path / "jobs.db") as database:
         version = database.connection.execute("PRAGMA user_version").fetchone()[0]
         tables = {
@@ -43,7 +43,7 @@ def test_schema_criado_na_versao_1(tmp_path: Path) -> None:
             )
         }
 
-    assert version == SCHEMA_VERSION == 1
+    assert version == SCHEMA_VERSION == 2
     assert "jobs" in tables
 
 
@@ -54,7 +54,7 @@ def test_reabrir_banco_nao_reaplica_migracao(tmp_path: Path) -> None:
     with Database(path) as database:
         version = database.connection.execute("PRAGMA user_version").fetchone()[0]
 
-    assert version == 1
+    assert version == SCHEMA_VERSION
 
 
 def test_versao_futura_falha(tmp_path: Path) -> None:
@@ -198,3 +198,72 @@ def test_utc_now_iso_formato() -> None:
 
     assert value.endswith("Z")
     assert len(value) == 20
+
+
+def test_migracao_1_para_2_preserva_vagas(tmp_path: Path) -> None:
+    import sqlite3
+
+    from database import _migration_1
+
+    path = tmp_path / "jobs.db"
+    connection = sqlite3.connect(path)
+    _migration_1(connection)
+    connection.execute(
+        """
+        INSERT INTO jobs (title, url, url_normalized, source,
+                          first_seen_at, last_seen_at, notification_status)
+        VALUES ('Antiga', 'https://e.com/1', 'https://e.com/1', 'gupy',
+                '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 'sent')
+        """
+    )
+    connection.execute("PRAGMA user_version = 1")
+    connection.commit()
+    connection.close()
+
+    with Database(path) as database:
+        version = database.connection.execute("PRAGMA user_version").fetchone()[0]
+        row = database.connection.execute("SELECT * FROM jobs").fetchone()
+        indices = {
+            r[0]
+            for r in database.connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            )
+        }
+        database.mark_notifications_skipped([row["id"]])
+        status = database.connection.execute(
+            "SELECT notification_status FROM jobs"
+        ).fetchone()[0]
+
+    assert version == 2
+    assert row["title"] == "Antiga"
+    assert row["notification_status"] == "sent"
+    assert {"idx_jobs_pending", "idx_jobs_first_seen", "idx_jobs_source"} <= indices
+    # só pending vira skipped: uma vaga já enviada não muda
+    assert status == "sent"
+
+
+def test_marcar_skipped_tira_da_fila(db: Database) -> None:
+    novas = db.save_new_jobs(
+        [make_job(), make_job(url="https://exemplo.com/vaga/2")]
+    )
+
+    db.mark_notifications_skipped([novas[0].id])
+
+    pendentes = db.get_pending_notifications()
+    assert [job.id for job in pendentes] == [novas[1].id]
+    status = db.connection.execute(
+        "SELECT notification_status FROM jobs WHERE id = ?", (novas[0].id,)
+    ).fetchone()[0]
+    assert status == "skipped"
+
+
+def test_skipped_continua_deduplicando(db: Database) -> None:
+    novas = db.save_new_jobs([make_job()])
+    db.mark_notifications_skipped([novas[0].id])
+
+    assert db.save_new_jobs([make_job()]) == []
+    assert db.get_pending_notifications() == []
+
+
+def test_marcar_skipped_lista_vazia_nao_faz_nada(db: Database) -> None:
+    db.mark_notifications_skipped([])

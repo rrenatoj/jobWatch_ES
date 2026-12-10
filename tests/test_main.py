@@ -146,6 +146,51 @@ def test_falha_de_notificacao_registra_tentativa(db: Database) -> None:
     assert row["last_notification_error"] == "HTTP 401: Unauthorized"
 
 
+def test_seed_grava_sem_notificar(db: Database) -> None:
+    stats = run_cycle(
+        make_config(), {"fake": lambda terms: [aprovada()]}, db, None, seed=True
+    )
+
+    assert stats.new == 1
+    assert stats.sent == 0
+    row = db.connection.execute("SELECT * FROM jobs").fetchone()
+    assert row["notification_status"] == "skipped"
+    assert row["notified_at"] is None
+
+
+def test_depois_do_seed_so_vaga_nova_e_notificada(db: Database) -> None:
+    antiga = aprovada()
+    nova = aprovada(title="Analista de TI Júnior", url="https://exemplo.com/vaga/2")
+    run_cycle(make_config(), {"fake": lambda terms: [antiga]}, db, None, seed=True)
+
+    notifier = FakeNotifier()
+    stats = run_cycle(
+        make_config(), {"fake": lambda terms: [antiga, nova]}, db, notifier
+    )
+
+    assert stats.new == 1
+    assert stats.sent == 1
+    assert [job.title for job in notifier.calls[0]] == ["Analista de TI Júnior"]
+
+
+def test_seed_nao_mexe_em_pendente_antiga(db: Database) -> None:
+    notifier = FakeNotifier(
+        [SendResult(job_id=1, ok=False, error="HTTP 500: erro")]
+    )
+    run_cycle(make_config(), {"fake": lambda terms: [aprovada()]}, db, notifier)
+
+    run_cycle(make_config(), {"fake": lambda terms: [aprovada()]}, db, None, seed=True)
+
+    assert [job.id for job in db.get_pending_notifications()] == [1]
+
+
+def test_main_recusa_dry_run_com_seed() -> None:
+    from main import main
+
+    with pytest.raises(SystemExit):
+        main(["--dry-run", "--seed"])
+
+
 def test_dry_run_nao_cria_banco_nem_notifica(tmp_path: Path) -> None:
     banco = tmp_path / "jobs.db"
 

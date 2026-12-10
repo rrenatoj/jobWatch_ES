@@ -44,6 +44,7 @@ def run_cycle(
     notifier: TelegramNotifier | None,
     *,
     dry_run: bool = False,
+    seed: bool = False,
 ) -> CycleStats:
     log = logging.getLogger("main")
     stats = CycleStats()
@@ -76,12 +77,22 @@ def run_cycle(
         _log_summary(log, stats)
         return stats
 
-    if database is None or notifier is None:
-        raise ValueError("execução normal exige database e notifier")
+    if database is None:
+        raise ValueError("execução normal exige database")
 
     new_jobs = database.save_new_jobs(approved)
     stats.new = len(new_jobs)
     log.info("banco: %d novas", stats.new)
+
+    if seed:
+        database.mark_notifications_skipped([job.id for job in new_jobs if job.id])
+        log.info("primeira carga: %d novas gravadas sem notificar", stats.new)
+        stats.duration_seconds = round(time.monotonic() - started, 1)
+        _log_summary(log, stats)
+        return stats
+
+    if notifier is None:
+        raise ValueError("execução normal exige notifier")
 
     limits = config["notifications"]
     pending = database.get_pending_notifications(limit=limits["max_per_run"])
@@ -150,11 +161,22 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="executa sem gravar no banco e sem enviar notificações",
     )
+    parser.add_argument(
+        "--seed",
+        action="store_true",
+        help=(
+            "primeira carga: grava as vagas atuais no banco sem notificar; "
+            "só o que aparecer depois vira notificação"
+        ),
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.dry_run and args.seed:
+        parser.error("use --dry-run ou --seed, não os dois")
 
     if load_dotenv is not None:
         load_dotenv()
@@ -175,6 +197,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         run_cycle(config, COLLECTORS, None, None, dry_run=True)
+        return 0
+
+    if args.seed:
+        try:
+            database = Database("jobs.db")
+        except DatabaseError as exc:
+            log.error("não foi possível iniciar: %s", exc)
+            return 1
+        try:
+            with database:
+                run_cycle(config, COLLECTORS, database, None, seed=True)
+        except (DatabaseError, sqlite3.Error) as exc:
+            log.error("falha de banco: %s", exc)
+            return 1
         return 0
 
     notification_config = config["notifications"]

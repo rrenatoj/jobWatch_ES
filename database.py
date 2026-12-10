@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from models import Job
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 TRACKING_PARAMS = {
     "fbclid",
@@ -103,7 +103,50 @@ def _migration_1(connection: sqlite3.Connection) -> None:
     )
 
 
-MIGRATIONS = {1: _migration_1}
+def _migration_2(connection: sqlite3.Connection) -> None:
+    """Estado 'skipped': vaga gravada na primeira carga, sem notificação.
+
+    SQLite não altera CHECK: recria a tabela com os mesmos dados.
+    """
+    connection.execute(
+        """
+        CREATE TABLE jobs_v2 (
+            id                      INTEGER PRIMARY KEY,
+            title                   TEXT NOT NULL,
+            company                 TEXT,
+            location                TEXT,
+            url                     TEXT NOT NULL,
+            url_normalized          TEXT NOT NULL UNIQUE,
+            source                  TEXT NOT NULL,
+            description             TEXT,
+            published_at            TEXT,
+            work_mode               TEXT,
+            first_seen_at           TEXT NOT NULL,
+            last_seen_at            TEXT NOT NULL,
+            notification_status     TEXT NOT NULL DEFAULT 'pending'
+                                    CHECK (notification_status IN
+                                        ('pending', 'sent', 'failed', 'skipped')),
+            notification_attempts   INTEGER NOT NULL DEFAULT 0,
+            last_notification_error TEXT,
+            notified_at             TEXT
+        )
+        """
+    )
+    connection.execute("INSERT INTO jobs_v2 SELECT * FROM jobs")
+    connection.execute("DROP TABLE jobs")
+    connection.execute("ALTER TABLE jobs_v2 RENAME TO jobs")
+    connection.execute(
+        """
+        CREATE INDEX idx_jobs_pending
+            ON jobs (first_seen_at)
+            WHERE notification_status = 'pending'
+        """
+    )
+    connection.execute("CREATE INDEX idx_jobs_first_seen ON jobs (first_seen_at DESC)")
+    connection.execute("CREATE INDEX idx_jobs_source ON jobs (source)")
+
+
+MIGRATIONS = {1: _migration_1, 2: _migration_2}
 
 
 class Database:
@@ -239,6 +282,20 @@ class Database:
                 WHERE id = ?
                 """,
                 [(now, job_id) for job_id in job_ids],
+            )
+
+    def mark_notifications_skipped(self, job_ids: list[int]) -> None:
+        """Primeira carga: a vaga fica no banco, mas não será notificada."""
+        if not job_ids:
+            return
+
+        with self.connection:
+            self.connection.executemany(
+                """
+                UPDATE jobs SET notification_status = 'skipped'
+                WHERE id = ? AND notification_status = 'pending'
+                """,
+                [(job_id,) for job_id in job_ids],
             )
 
     def record_notification_failure(
