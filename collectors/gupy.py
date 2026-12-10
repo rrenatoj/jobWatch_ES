@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import logging
 
-import requests
-
+from collectors.base import CollectorError, get_json
 from models import Job, JobValidationError, job_from_dict
+
+__all__ = ["CollectorError", "collect", "parse"]
 
 logger = logging.getLogger(__name__)
 
@@ -12,8 +13,11 @@ BASE_URL = "https://portal.gupy.io/api/job-search/jobs"
 STATE = "Espírito Santo"
 PAGE_SIZE = 50
 MAX_PAGES_PER_QUERY = 20
-TIMEOUT_SECONDS = 15
-RETRIES = 2
+
+HEADERS = {
+    "User-Agent": "JobWatch-ES/0.1 (monitor pessoal de vagas)",
+    "Accept": "application/json",
+}
 
 WORKPLACE_TYPES = {
     "on-site": "presencial",
@@ -22,44 +26,8 @@ WORKPLACE_TYPES = {
 }
 
 
-class CollectorError(Exception):
-    """Falha ao consultar ou interpretar a fonte."""
-
-
 def _get_json(params: dict) -> dict:
-    headers = {
-        "User-Agent": "JobWatch-ES/0.1 (monitor pessoal de vagas)",
-        "Accept": "application/json",
-    }
-    last_error = "erro desconhecido"
-
-    for _ in range(RETRIES):
-        try:
-            response = requests.get(
-                BASE_URL,
-                params=params,
-                headers=headers,
-                timeout=TIMEOUT_SECONDS,
-            )
-        except requests.RequestException as exc:
-            last_error = f"erro de rede: {exc}"
-            continue
-
-        if response.status_code == 429 or response.status_code >= 500:
-            last_error = f"HTTP {response.status_code}"
-            continue
-
-        if response.status_code >= 400:
-            raise CollectorError(
-                f"HTTP {response.status_code} em {response.url}"
-            )
-
-        try:
-            return response.json()
-        except ValueError as exc:
-            raise CollectorError(f"resposta não é JSON: {exc}") from exc
-
-    raise CollectorError(f"falha após {RETRIES} tentativas: {last_error}")
+    return get_json(BASE_URL, params=params, headers=HEADERS)
 
 
 def parse(payload: dict) -> list[Job]:

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from collectors import gupy
+from collectors import base, gupy
 from collectors.gupy import CollectorError, collect, parse
 from models import Job
 
@@ -106,7 +106,7 @@ def test_get_json_repete_em_erro_servidor(monkeypatch: pytest.MonkeyPatch) -> No
         FakeResponse(500),
         FakeResponse(200, {"data": [], "pagination": {"total": 0}}),
     ]
-    monkeypatch.setattr(gupy.requests, "get", lambda *a, **k: respostas.pop(0))
+    monkeypatch.setattr(base.requests, "get", lambda *a, **k: respostas.pop(0))
 
     assert gupy._get_json({"jobName": "python"}) == {
         "data": [],
@@ -116,14 +116,14 @@ def test_get_json_repete_em_erro_servidor(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_get_json_nao_repete_erro_cliente(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gupy.requests, "get", lambda *a, **k: FakeResponse(400))
+    monkeypatch.setattr(base.requests, "get", lambda *a, **k: FakeResponse(400))
 
     with pytest.raises(CollectorError, match="HTTP 400"):
         gupy._get_json({"jobName": "python"})
 
 
 def test_get_json_falha_apos_retentativas(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gupy.requests, "get", lambda *a, **k: FakeResponse(503))
+    monkeypatch.setattr(base.requests, "get", lambda *a, **k: FakeResponse(503))
 
     with pytest.raises(CollectorError, match="2 tentativas"):
         gupy._get_json({"jobName": "python"})
@@ -131,9 +131,9 @@ def test_get_json_falha_apos_retentativas(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_get_json_trata_erro_de_rede(monkeypatch: pytest.MonkeyPatch) -> None:
     def explode(*args: object, **kwargs: object) -> None:
-        raise gupy.requests.ConnectionError("sem rede")
+        raise base.requests.ConnectionError("sem rede")
 
-    monkeypatch.setattr(gupy.requests, "get", explode)
+    monkeypatch.setattr(base.requests, "get", explode)
 
     with pytest.raises(CollectorError, match="erro de rede"):
         gupy._get_json({"jobName": "python"})

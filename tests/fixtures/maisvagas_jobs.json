@@ -1,0 +1,93 @@
+{
+  "data": [
+    {
+      "id": "4dc28021-78bf-4d7d-8ecc-6cf09ecfa621",
+      "url": "/vaga/intercores/motorista-nivel-2-4dc28021",
+      "title": "Motorista (Nível 2)",
+      "company": "INTERCORES",
+      "location": [
+        "serra"
+      ],
+      "type": "efetivo",
+      "modality": "presencial",
+      "postedAt": "2026-12-09T21:22:44.178+00:00"
+    },
+    {
+      "id": "7e16e7d5-0c44-48ff-84f1-4f051c8b9651",
+      "url": "/vaga/people-meet/supervisora-de-vendas-externas-7e16e7d5",
+      "title": "Supervisor(a) de Vendas Externas | PJ",
+      "company": "PEOPLE MEET",
+      "location": [
+        "vila-velha"
+      ],
+      "type": "pj",
+      "modality": "hibrido",
+      "postedAt": "2026-12-08T11:22:11.867+00:00"
+    },
+    {
+      "id": "55342bce-ba46-4aaf-a93c-ee3d0abec1f8",
+      "url": "/vaga/confeitaria-monza/balconista-55342bce",
+      "title": "Balconista",
+      "company": "CONFEITARIA MONZA",
+      "location": [
+        "cariacica",
+        "vila-velha",
+        "vitoria",
+        "serra"
+      ],
+      "type": "efetivo",
+      "modality": "presencial",
+      "postedAt": "2026-12-08T15:52:11.511+00:00"
+    },
+    {
+      "id": "ed211320-33fc-4011-a1e2-9ad11b7d10af",
+      "url": "/vaga/sa-cavalcante/pcd-estagiarioa-administrativo-ed211320",
+      "title": "[PCD] Estagiário(a) Administrativo",
+      "company": "SÁ CAVALCANTE",
+      "location": [
+        "grande-vitoria"
+      ],
+      "type": "estagio",
+      "modality": "presencial",
+      "postedAt": "2026-12-08T20:22:05.182+00:00"
+    },
+    {
+      "id": "b8820ae5-a59a-4bac-984d-b6a9a14b781f",
+      "url": "/vaga/senac/instrutor-de-seguranca-no-trabalho-extensiva-a-pcd-senac-cachoeiro-b8820ae5",
+      "title": "Instrutor de Segurança no Trabalho (Extensiva a PCD) (Senac Cachoeiro)",
+      "company": "SENAC",
+      "location": [
+        "cachoeiro-de-itapemirim"
+      ],
+      "type": "efetivo",
+      "modality": "presencial",
+      "postedAt": "2026-12-08T13:39:27.216+00:00"
+    },
+    {
+      "id": "teste-remoto",
+      "url": "/vaga/empresa-x/analista-de-suporte-remoto-0001",
+      "title": "Analista de Suporte",
+      "company": "Empresa X",
+      "location": [],
+      "type": "efetivo",
+      "modality": "remoto",
+      "postedAt": "2026-12-09T21:22:44.178+00:00"
+    },
+    {
+      "id": "teste-sem-url",
+      "url": "",
+      "title": "Vaga sem link",
+      "company": "INTERCORES",
+      "location": [
+        "serra"
+      ],
+      "type": "efetivo",
+      "modality": "presencial",
+      "postedAt": "2026-12-09T21:22:44.178+00:00"
+    }
+  ],
+  "page": 1,
+  "limit": 100,
+  "total": 934,
+  "addedToday": 0
+}

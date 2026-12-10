@@ -1,3 +1,6 @@
-from collectors import gupy
+from collectors import gupy, maisvagas
 
-COLLECTORS = {"gupy": gupy.collect}
+COLLECTORS = {
+    "gupy": gupy.collect,
+    "maisvagas": maisvagas.collect,
+}
