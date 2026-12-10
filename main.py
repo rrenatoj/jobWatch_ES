@@ -15,6 +15,7 @@ from database import Database, DatabaseError
 from filters import filter_jobs
 from logging_setup import make_run_id, setup_logging
 from models import Job
+from email_notifier import EmailNotifier
 from notifier import NotifierError, TelegramNotifier
 
 try:
@@ -41,7 +42,7 @@ def run_cycle(
     config: dict[str, Any],
     collectors: Mapping[str, Collector],
     database: Database | None,
-    notifier: TelegramNotifier | None,
+    notifier: TelegramNotifier | EmailNotifier | None,
     *,
     dry_run: bool = False,
     seed: bool = False,
@@ -146,6 +147,19 @@ def _log_summary(log: logging.Logger, stats: CycleStats) -> None:
     )
 
 
+def build_notifier(config: dict[str, Any]) -> TelegramNotifier | EmailNotifier:
+    notifications = config["notifications"]
+    if notifications["channel"] == "email":
+        return EmailNotifier(
+            timeout=notifications["email_timeout_seconds"],
+            timezone=config["runtime"]["timezone"],
+        )
+    return TelegramNotifier(
+        timeout=notifications["telegram_timeout_seconds"],
+        interval=notifications["send_interval_seconds"],
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="jobwatch",
@@ -213,12 +227,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    notification_config = config["notifications"]
     try:
-        notifier = TelegramNotifier(
-            timeout=notification_config["telegram_timeout_seconds"],
-            interval=notification_config["send_interval_seconds"],
-        )
+        notifier = build_notifier(config)
         database = Database("jobs.db")
     except (NotifierError, DatabaseError) as exc:
         log.error("não foi possível iniciar: %s", exc)

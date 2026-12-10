@@ -210,3 +210,23 @@ def test_resumo_no_log(db: Database, caplog: pytest.LogCaptureFixture) -> None:
     assert "resumo fontes=1/1" in caplog.text
     assert "aprovadas=1" in caplog.text
     assert "novas=1" in caplog.text
+
+
+def test_build_notifier_escolhe_o_canal(monkeypatch: pytest.MonkeyPatch) -> None:
+    from email_notifier import EmailNotifier
+    from main import build_notifier
+    from notifier import TelegramNotifier
+
+    monkeypatch.setenv("EMAIL_USER", "eu@gmail.com")
+    monkeypatch.setenv("EMAIL_PASSWORD", "senha")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "c")
+    config = make_config()
+    config["runtime"]["timezone"] = "America/Sao_Paulo"
+    config["notifications"]["email_timeout_seconds"] = 30
+
+    config["notifications"]["channel"] = "email"
+    assert isinstance(build_notifier(config), EmailNotifier)
+
+    config["notifications"]["channel"] = "telegram"
+    assert isinstance(build_notifier(config), TelegramNotifier)

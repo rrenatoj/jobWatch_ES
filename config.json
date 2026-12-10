@@ -23,9 +23,11 @@
     "run_timeout_seconds": 600
   },
   "notifications": {
-    "max_per_run": 20,
+    "channel": "email",
+    "max_per_run": 100,
     "send_interval_seconds": 1,
     "max_attempts": 5,
-    "telegram_timeout_seconds": 10
+    "telegram_timeout_seconds": 10,
+    "email_timeout_seconds": 30
   }
 }

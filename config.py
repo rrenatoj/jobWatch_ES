@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 ALLOWED_WORK_MODES = {"presencial", "hibrido", "remoto"}
 ALLOWED_KEYWORD_FIELDS = {"title", "description"}
 ALLOWED_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR"}
+ALLOWED_CHANNELS = {"telegram", "email"}
 
 
 class ConfigError(Exception):
@@ -143,7 +144,11 @@ def _validate_runtime(config: dict[str, Any]) -> None:
 
 
 def _validate_notifications(config: dict[str, Any]) -> None:
+    channel = config.get("channel")
+    if channel not in ALLOWED_CHANNELS:
+        _fail("notifications.channel", f"use um de {sorted(ALLOWED_CHANNELS)}")
     _integer(config, "notifications", "max_per_run", 1)
     _number(config, "notifications", "send_interval_seconds", 0)
     _integer(config, "notifications", "max_attempts", 1)
     _integer(config, "notifications", "telegram_timeout_seconds", 1)
+    _integer(config, "notifications", "email_timeout_seconds", 1)

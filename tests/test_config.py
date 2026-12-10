@@ -27,10 +27,12 @@ def base_config() -> dict:
             "run_timeout_seconds": 600,
         },
         "notifications": {
+            "channel": "telegram",
             "max_per_run": 20,
             "send_interval_seconds": 1,
             "max_attempts": 5,
             "telegram_timeout_seconds": 10,
+            "email_timeout_seconds": 30,
         },
     }
 
@@ -118,3 +120,10 @@ def test_keywords_vazia_e_permitida(tmp_path: Path) -> None:
     data = base_config()
     data["filters"]["keywords"] = []
     assert load_config(write_config(tmp_path, data))["filters"]["keywords"] == []
+
+
+def test_canal_invalido(tmp_path: Path) -> None:
+    data = base_config()
+    data["notifications"]["channel"] = "sms"
+    with pytest.raises(ConfigError, match="notifications.channel"):
+        load_config(write_config(tmp_path, data))
