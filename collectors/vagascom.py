@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup, Tag
 
-from collectors.base import CollectorError, http_get
+from collectors.base import CollectorError, collect_pages, http_get
 from models import Job, JobValidationError, job_from_dict
 
 __all__ = ["CollectorError", "collect", "parse"]
@@ -134,28 +134,11 @@ def _get_html(url: str) -> bytes:
 
 
 def collect(search_terms: list[str], state: str = STATE) -> list[Job]:
-    jobs: list[Job] = []
-    seen: set[str] = set()
-    failures: list[str] = []
     today = _today()
-
-    for city, url in CITY_PAGES.items():
-        try:
-            page_jobs = parse(_get_html(url), today)
-        except CollectorError as exc:
-            logger.warning("Vagas.com.br %s falhou: %s", city, exc)
-            failures.append(city)
-            continue
-
-        if not page_jobs:
-            logger.warning("Vagas.com.br %s sem vagas: o layout pode ter mudado", city)
-
-        for job in page_jobs:
-            if job.url not in seen:
-                seen.add(job.url)
-                jobs.append(job)
-
-    if len(failures) == len(CITY_PAGES):
-        raise CollectorError("todas as páginas do Vagas.com.br falharam")
-
-    return jobs
+    return collect_pages(
+        "Vagas.com.br",
+        CITY_PAGES,
+        _get_html,
+        lambda html: parse(html, today),
+        logger,
+    )

@@ -26,7 +26,7 @@ import logging
 import re
 from typing import Any
 
-from collectors.base import CollectorError, http_get
+from collectors.base import CollectorError, collect_pages, http_get
 from models import Job, JobValidationError, job_from_dict
 
 __all__ = ["CollectorError", "collect", "parse"]
@@ -165,27 +165,4 @@ def _get_html(url: str) -> bytes:
 
 
 def collect(search_terms: list[str], state: str = STATE) -> list[Job]:
-    jobs: list[Job] = []
-    seen: set[str] = set()
-    failures: list[str] = []
-
-    for city, url in CITY_PAGES.items():
-        try:
-            page_jobs = parse(_get_html(url))
-        except CollectorError as exc:
-            logger.warning("Sólides %s falhou: %s", city, exc)
-            failures.append(city)
-            continue
-
-        if not page_jobs:
-            logger.warning("Sólides %s sem vagas: o layout pode ter mudado", city)
-
-        for job in page_jobs:
-            if job.url not in seen:
-                seen.add(job.url)
-                jobs.append(job)
-
-    if len(failures) == len(CITY_PAGES):
-        raise CollectorError("todas as páginas do Sólides falharam")
-
-    return jobs
+    return collect_pages("Sólides", CITY_PAGES, _get_html, parse, logger)
