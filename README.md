@@ -5,8 +5,9 @@ Monitor pessoal de oportunidades de emprego. Documentação completa em
 
 ## Estado
 
-M0–M3 concluídos: esqueleto, configuração validada, logging com `run_id`,
-modelo de vaga, banco SQLite com deduplicação e filtros de vaga.
+M0–M6 concluídos: configuração validada, logging com `run_id`, modelo de vaga,
+banco SQLite com deduplicação, filtros, coletor da Gupy, notificador Telegram
+e ciclo completo. Falta o agendamento (cron).
 
 ## Requisitos
 
