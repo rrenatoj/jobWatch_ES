@@ -1,4 +1,4 @@
-from collectors import guiaserra, gupy, infojobs, maisvagas, solides, vagascom
+from collectors import catho, guiaserra, gupy, infojobs, maisvagas, solides, vagascom
 
 COLLECTORS = {
     "gupy": gupy.collect,
@@ -7,4 +7,5 @@ COLLECTORS = {
     "infojobs": infojobs.collect,
     "vagascom": vagascom.collect,
     "solides": solides.collect,
+    "catho": catho.collect,
 }
