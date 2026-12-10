@@ -1,0 +1,63 @@
+{
+  "data": [
+    {
+      "id": 111,
+      "name": "Desenvolvedor Python Júnior",
+      "description": "Desenvolvimento de APIs em Python.",
+      "careerPageName": "Empresa X",
+      "careerPageUrl": "",
+      "type": "vacancy_type_effective",
+      "publishedDate": "2026-12-05T10:00:00.000Z",
+      "workplaceType": "on-site",
+      "city": "Serra",
+      "state": "Espírito Santo",
+      "jobUrl": "https://empresax.gupy.io/job/abc123?jobBoardSource=gupy_portal",
+      "disabilities": false
+    },
+    {
+      "id": 222,
+      "name": "QA Tester",
+      "description": "Testes manuais e automatizados.",
+      "careerPageName": "Empresa Y",
+      "careerPageUrl": "",
+      "type": "vacancy_type_effective",
+      "publishedDate": "2026-12-05T11:00:00.000Z",
+      "workplaceType": "remote",
+      "city": "",
+      "state": "",
+      "jobUrl": "https://empresay.gupy.io/job/def456?jobBoardSource=gupy_portal",
+      "disabilities": false
+    },
+    {
+      "id": 333,
+      "name": "Analista de Dados",
+      "description": "Análise de dados com SQL.",
+      "careerPageName": "Empresa Z",
+      "careerPageUrl": "",
+      "type": "vacancy_type_effective",
+      "publishedDate": "2026-12-05T12:00:00.000Z",
+      "workplaceType": "hybrid",
+      "city": "Vitória",
+      "state": "Espírito Santo",
+      "jobUrl": "https://empresaz.gupy.io/job/ghi789?jobBoardSource=gupy_portal",
+      "disabilities": false
+    },
+    {
+      "id": 444,
+      "name": "Vaga sem link",
+      "description": "Deve ser descartada.",
+      "careerPageName": "Empresa W",
+      "publishedDate": "2026-12-05T13:00:00.000Z",
+      "workplaceType": "on-site",
+      "city": "Serra",
+      "state": "Espírito Santo",
+      "jobUrl": "",
+      "disabilities": false
+    }
+  ],
+  "pagination": {
+    "total": 4,
+    "limit": 10,
+    "offset": 0
+  }
+}

@@ -21,6 +21,7 @@ TRACKING_PARAMS = {
     "src",
     "mc_cid",
     "mc_eid",
+    "jobboardsource",
 }
 
 
