@@ -10,7 +10,8 @@
     "keywords": [],
     "levels": ["junior", "jr", "assistente", "tecnico", "entry level"],
     "work_modes": ["presencial", "hibrido", "remoto"],
-    "exclude": [],
+    "exclude": ["banco de talentos"],
+    "exclude_fields": ["title"],
     "keyword_fields": ["title", "description"],
     "allow_unknown_location": false,
     "allow_unknown_level": true

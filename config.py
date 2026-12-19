@@ -116,6 +116,11 @@ def _validate_filters(config: dict[str, Any]) -> None:
     _string_list(
         config, "filters", "keyword_fields", allowed=ALLOWED_KEYWORD_FIELDS
     )
+    # opcional: onde procurar os termos de exclusão (padrão: título e descrição)
+    if "exclude_fields" in config:
+        _string_list(
+            config, "filters", "exclude_fields", allowed=ALLOWED_KEYWORD_FIELDS
+        )
     _boolean(config, "filters", "allow_unknown_location")
     _boolean(config, "filters", "allow_unknown_level")
 

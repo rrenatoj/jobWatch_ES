@@ -127,3 +127,10 @@ def test_canal_invalido(tmp_path: Path) -> None:
     data["notifications"]["channel"] = "sms"
     with pytest.raises(ConfigError, match="notifications.channel"):
         load_config(write_config(tmp_path, data))
+
+
+def test_exclude_fields_invalido(tmp_path: Path) -> None:
+    data = base_config()
+    data["filters"]["exclude_fields"] = ["empresa"]
+    with pytest.raises(ConfigError, match=r"filters\.exclude_fields\[0\]"):
+        load_config(write_config(tmp_path, data))

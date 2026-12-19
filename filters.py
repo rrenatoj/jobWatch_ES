@@ -29,7 +29,10 @@ def _matches_any(text_tokens: set[str], terms: list[str]) -> bool:
 def rejection_reason(job: Job, config: dict) -> str | None:
     rules = config["filters"]
 
-    exclusion_text = _tokens(" ".join(filter(None, (job.title, job.description))))
+    exclude_fields = rules.get("exclude_fields", ["title", "description"])
+    exclusion_text = _tokens(
+        " ".join(getattr(job, field, "") or "" for field in exclude_fields)
+    )
     if _matches_any(exclusion_text, rules["exclude"]):
         return "termo excluído"
 

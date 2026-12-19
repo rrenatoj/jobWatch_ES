@@ -228,3 +228,29 @@ def test_localidades(location: str, esperado: str | None) -> None:
     job = make_job(location=location)
 
     assert rejection_reason(job, config) == esperado
+
+
+def test_exclude_fields_so_titulo_ignora_descricao() -> None:
+    config = make_config()
+    config["filters"]["exclude"] = ["banco de talentos"]
+    config["filters"]["exclude_fields"] = ["title"]
+
+    vaga = make_job(
+        title="Analista de Dados Júnior",
+        description="Você também entrará no nosso banco de talentos.",
+    )
+    banco = make_job(title="Banco de Talentos - Analista de Dados")
+
+    assert rejection_reason(vaga, config) is None
+    assert rejection_reason(banco, config) == "termo excluído"
+
+
+def test_exclude_fields_padrao_olha_titulo_e_descricao() -> None:
+    config = make_config()
+    config["filters"]["exclude"] = ["banco de talentos"]
+    vaga = make_job(
+        title="Analista de Dados Júnior",
+        description="Você também entrará no nosso banco de talentos.",
+    )
+
+    assert rejection_reason(vaga, config) == "termo excluído"
