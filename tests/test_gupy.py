@@ -137,3 +137,29 @@ def test_get_json_trata_erro_de_rede(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(CollectorError, match="erro de rede"):
         gupy._get_json({"jobName": "python"})
+
+
+def test_parse_ignora_pagina_desativada(caplog: pytest.LogCaptureFixture) -> None:
+    payload = {
+        "data": [
+            {
+                "name": "Analista de Infraestrutura de TI",
+                "careerPageName": "Account Manager Jr",
+                "jobUrl": "https://taking&140986&inactive.gupy.io/job/xyz?jobBoardSource=gupy_portal",
+                "workplaceType": "remote",
+            },
+            {
+                "name": "Técnico de Suporte",
+                "careerPageName": "Empresa Y",
+                "jobUrl": "https://empresay.gupy.io/job/abc?jobBoardSource=gupy_portal",
+                "workplaceType": "on-site",
+                "city": "Vitória",
+                "state": "Espírito Santo",
+            },
+        ]
+    }
+    with caplog.at_level(logging.INFO):
+        jobs = parse(payload)
+
+    assert [job.title for job in jobs] == ["Técnico de Suporte"]
+    assert any("desativada" in record.message for record in caplog.records)

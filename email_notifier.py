@@ -64,7 +64,10 @@ def _published(job: Job) -> str | None:
 
 
 def _details(job: Job) -> list[str]:
-    parts = [job.company, job.location, WORK_MODE_NAMES.get(job.work_mode or "")]
+    work_mode = WORK_MODE_NAMES.get(job.work_mode or "")
+    if work_mode and job.location and job.location.casefold() == work_mode.casefold():
+        work_mode = None  # evita "Remoto · Remoto"
+    parts = [job.company, job.location, work_mode]
     published = _published(job)
     if published:
         parts.append(f"publicada em {published}")

@@ -215,3 +215,16 @@ def test_mensagem_tem_html_e_texto() -> None:
     assert message["To"] == "outro@exemplo.com"
     tipos = [part.get_content_type() for part in message.iter_parts()]
     assert tipos == ["text/plain", "text/html"]
+
+
+def test_remoto_nao_repete_local_e_modalidade() -> None:
+    text = build_text([make_job(location="Remoto", work_mode="remoto")], AGORA)
+
+    assert "Remoto · Remoto" not in text
+    assert "Empresa X · Remoto" in text
+
+
+def test_modalidade_aparece_quando_difere_do_local() -> None:
+    text = build_text([make_job()], AGORA)
+
+    assert "Serra, Espírito Santo · Híbrido" in text

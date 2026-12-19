@@ -30,11 +30,21 @@ def _get_json(params: dict) -> dict:
     return get_json(BASE_URL, params=params, headers=HEADERS)
 
 
+def _inactive_page(item: dict) -> bool:
+    """Página de carreiras desativada: o endereço vem como "empresa&123&inactive"."""
+    url = item.get("jobUrl")
+    return isinstance(url, str) and "&inactive." in url
+
+
 def parse(payload: dict) -> list[Job]:
     jobs: list[Job] = []
+    inactive = 0
 
     for item in payload.get("data") or []:
         if not isinstance(item, dict):
+            continue
+        if _inactive_page(item):
+            inactive += 1
             continue
 
         workplace = item.get("workplaceType")
@@ -65,6 +75,8 @@ def parse(payload: dict) -> list[Job]:
         except JobValidationError as exc:
             logger.warning("vaga da Gupy descartada: %s", exc)
 
+    if inactive:
+        logger.info("Gupy: %d vaga(s) de página de carreiras desativada ignorada(s)", inactive)
     return jobs
 
 
