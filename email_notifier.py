@@ -1,4 +1,5 @@
-"""Notificação por e-mail: um resumo HTML por ciclo com todas as vagas novas.
+"""Notificação por e-mail: um resumo HTML por ciclo, com as vagas em seções
+(para você, outras de TI, outras áreas, antigas).
 
 Segredos e endereço vêm do ambiente/.env (nunca do config.json):
     EMAIL_USER        conta que envia (ex.: voce@gmail.com)
@@ -18,11 +19,12 @@ import os
 import smtplib
 import socket
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from zoneinfo import ZoneInfo
 
+from filters import _matches_any, _tokens
 from models import Job, SendResult
 from notifier import NotifierError
 
@@ -56,98 +58,282 @@ def _source_name(source: str) -> str:
     return SOURCE_NAMES.get(source, source)
 
 
-def _published(job: Job) -> str | None:
+# --- Triagem: em que seção do e-mail cada vaga aparece --------------------
+#
+# Só apresentação: não decide o que é gravado nem enviado (isso é do filtro).
+# A lista é aproximada de propósito; o filtro continua amplo (ADR D80).
+
+TECH_TERMS = [
+    "ti", "tecnologia da informacao", "informatica", "computacao",
+    "dev", "devs", "desenvolvedor", "desenvolvedora", "programador", "programadora",
+    "software", "sistemas", "full stack", "fullstack", "front end", "frontend",
+    "back end", "backend", "web", "mobile", "python", "java", "javascript",
+    "php", "sql", "dados", "data", "banco de dados", "qa", "testes", "devops",
+    "cloud", "infraestrutura", "redes", "noc", "seguranca da informacao",
+    "suporte tecnico", "analista suporte", "tecnico suporte", "help desk",
+    "helpdesk", "service desk", "ux", "ui", "rpa", "red team", "pentest",
+    "ciberseguranca", "cybersecurity", "soc",
+]
+SENIOR_TERMS = [
+    "senior", "sr", "pleno", "pl", "especialista", "coordenador", "coordenadora",
+    "gerente", "lider", "lead", "supervisor", "supervisora", "head", "diretor",
+    "diretora", "iii",
+]
+INTERNSHIP_TERMS = ["estagio", "estagiario", "estagiaria", "aprendiz"]
+# Áreas que citam "TI" ou "redes" sem ser vaga de tecnologia.
+NOT_TECH_TERMS = [
+    "redes sociais", "account", "vendas", "vendedor", "vendedora", "comercial",
+    "marketing", "professor", "professora", "employer branding",
+]
+OLD_AFTER_DAYS = 30
+
+SECTION_FOR_YOU = "para_voce"
+SECTION_TECH = "ti"
+SECTION_OTHER = "outras"
+SECTION_OLD = "antigas"
+
+SECTIONS = [
+    (SECTION_FOR_YOU, "Para você", "TI em nível de entrada. Mais recentes primeiro."),
+    (SECTION_TECH, "Outras vagas de TI", "Sênior, pleno, liderança ou estágio."),
+    (SECTION_OTHER, "Outras áreas", "Passaram no filtro, mas não parecem ser de TI."),
+    (
+        SECTION_OLD,
+        f"Publicadas há mais de {OLD_AFTER_DAYS} dias",
+        "Ainda abertas na fonte, mas antigas. Muitas são cadastro permanente.",
+    ),
+]
+
+WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
+def _published_date(job: Job) -> date | None:
     value = (job.published_at or "")[:10]
-    if len(value) == 10 and value[4] == "-" and value[7] == "-":
-        return f"{value[8:10]}/{value[5:7]}/{value[0:4]}"
-    return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
-def _details(job: Job) -> list[str]:
-    work_mode = WORK_MODE_NAMES.get(job.work_mode or "")
-    if work_mode and job.location and job.location.casefold() == work_mode.casefold():
-        work_mode = None  # evita "Remoto · Remoto"
-    parts = [job.company, job.location, work_mode]
-    published = _published(job)
-    if published:
-        parts.append(f"publicada em {published}")
-    return [part for part in parts if part]
+def _age_days(job: Job, now: datetime) -> int | None:
+    published = _published_date(job)
+    if published is None:
+        return None
+    return max((now.date() - published).days, 0)
 
 
-def _group_by_source(jobs: list[Job]) -> dict[str, list[Job]]:
-    groups: dict[str, list[Job]] = {}
+def _title_has(job: Job, terms: list[str]) -> bool:
+    return _matches_any(_tokens(job.title), terms)
+
+
+def classify(job: Job, now: datetime) -> str:
+    """Seção do e-mail: para_voce, ti, outras ou antigas."""
+    age = _age_days(job, now)
+    if age is not None and age > OLD_AFTER_DAYS:
+        return SECTION_OLD
+    if not _title_has(job, TECH_TERMS) or _title_has(job, NOT_TECH_TERMS):
+        return SECTION_OTHER
+    if _title_has(job, SENIOR_TERMS) or _title_has(job, INTERNSHIP_TERMS):
+        return SECTION_TECH
+    return SECTION_FOR_YOU
+
+
+def group_jobs(jobs: list[Job], now: datetime) -> list[tuple[str, str, str, list[Job]]]:
+    """Seções não vazias, na ordem de SECTIONS; dentro, mais recentes primeiro."""
+    buckets: dict[str, list[Job]] = {key: [] for key, _, _, in SECTIONS}
     for job in jobs:
-        groups.setdefault(job.source, []).append(job)
-    return groups
+        buckets[classify(job, now)].append(job)
+
+    def newest_first(job: Job) -> tuple[int, int]:
+        age = _age_days(job, now)
+        return (age is None, age if age is not None else 0)
+
+    return [
+        (key, title, note, sorted(buckets[key], key=newest_first))
+        for key, title, note in SECTIONS
+        if buckets[key]
+    ]
+
+
+def _where(job: Job) -> str:
+    """Empresa e lugar em prosa: "Empresa X, Serra, Espírito Santo (híbrido)"."""
+    work_mode = WORK_MODE_NAMES.get(job.work_mode or "")
+    location = job.location
+    if location and work_mode and location.casefold() == work_mode.casefold():
+        location, work_mode = None, work_mode.lower()  # evita "Remoto (remoto)"
+    text = ", ".join(part for part in (job.company, location) if part)
+    if work_mode:
+        mode = work_mode.lower()
+        text = f"{text} ({mode})" if text else mode.capitalize()
+    return text
+
+
+def _when(job: Job, now: datetime) -> str:
+    age = _age_days(job, now)
+    if age is None:
+        return "sem data"
+    if age > OLD_AFTER_DAYS:
+        published = _published_date(job)
+        return f"publicada em {published:%d/%m/%Y}"
+    if age == 0:
+        return "hoje"
+    if age == 1:
+        return "ontem"
+    return f"há {age} dias"
+
+
+def _origin(job: Job, now: datetime) -> str:
+    return f"{_source_name(job.source)}, {_when(job, now)}"
 
 
 def build_subject(jobs: list[Job], now: datetime) -> str:
     total = len(jobs)
     noun = "vaga nova" if total == 1 else "vagas novas"
-    return f"JobWatch ES — {total} {noun} ({now:%d/%m})"
+    for_you = sum(1 for job in jobs if classify(job, now) == SECTION_FOR_YOU)
+    if for_you:
+        return f"JobWatch ES ({now:%d/%m}): {for_you} para você, {total} {noun}"
+    return f"JobWatch ES ({now:%d/%m}): {total} {noun}"
+
+
+def _headline(jobs: list[Job], now: datetime) -> tuple[str, str]:
+    total = len(jobs)
+    for_you = sum(1 for job in jobs if classify(job, now) == SECTION_FOR_YOU)
+    noun = "vaga nova" if total == 1 else "vagas novas"
+    if for_you == 1:
+        title = "1 vaga para você"
+    elif for_you:
+        title = f"{for_you} vagas para você"
+    else:
+        title = "Nenhuma vaga de TI de entrada neste ciclo"
+    sub = (
+        f"{total} {noun} no ciclo das {now:%H:%M} de "
+        f"{WEEKDAYS[now.weekday()]}, {now:%d/%m/%Y}."
+    )
+    return title, sub
 
 
 def build_text(jobs: list[Job], now: datetime) -> str:
-    lines = [build_subject(jobs, now), ""]
-    for source, group in _group_by_source(jobs).items():
-        lines.append(f"== {_source_name(source)} ({len(group)})")
+    title, sub = _headline(jobs, now)
+    lines = [title, sub, ""]
+    for _, section_title, note, group in group_jobs(jobs, now):
+        lines.append(f"== {section_title} ({len(group)})")
+        lines.append(note)
+        lines.append("")
         for job in group:
             lines.append(f"- {job.title}")
-            details = " · ".join(_details(job))
-            if details:
-                lines.append(f"  {details}")
+            where = _where(job)
+            if where:
+                lines.append(f"  {where}")
+            lines.append(f"  {_origin(job, now)}")
             lines.append(f"  {job.url}")
         lines.append("")
+    lines.append(EXCLUDE_TIP)
     return "\n".join(lines)
+
+
+# --- HTML -----------------------------------------------------------------
+#
+# E-mail: estilos inline e tabelas, porque o Gmail ignora CSS externo.
+# Paleta: folha branca sobre cinza frio, tinta grafite e um verde-petróleo
+# só para o que é "para você".
+
+FONT = "Verdana, 'DejaVu Sans', Geneva, sans-serif"
+PAGE_BG = "#E8ECEF"
+SHEET_BG = "#FFFFFF"
+INK = "#1B2228"
+MUTED = "#56616B"
+RULE = "#D5DBE0"
+ACCENT = "#0E5E4E"
+ACCENT_TINT = "#E6F2EE"
+
+EXCLUDE_TIP = (
+    "Para parar de receber um tipo de vaga, acrescente uma palavra do título "
+    "em filters.exclude no config.json."
+)
+
+
+def _job_html(
+    job: Job, now: datetime, *, size: int, color: str, gap: int, weight: str
+) -> str:
+    esc = html.escape
+    where = _where(job)
+    where_html = (
+        f'<div style="font-size:13px;line-height:1.5;color:{INK};margin-top:4px;">'
+        f"{esc(where)}</div>"
+        if where
+        else ""
+    )
+    return (
+        f'<tr><td style="padding:{gap}px 0;border-bottom:1px solid {RULE};">'
+        f'<a href="{esc(job.url, quote=True)}" style="font-size:{size}px;'
+        f"line-height:1.35;font-weight:{weight};color:{color};"
+        f'text-decoration:underline;">{esc(job.title)}</a>'
+        f"{where_html}"
+        f'<div style="font-size:12px;line-height:1.5;color:{MUTED};margin-top:2px;">'
+        f"{esc(_origin(job, now))}</div>"
+        "</td></tr>"
+    )
+
+
+def _section_html(key: str, title: str, note: str, group: list[Job], now: datetime) -> str:
+    esc = html.escape
+    featured = key == SECTION_FOR_YOU
+    compact = key in (SECTION_OTHER, SECTION_OLD)
+    size = 17 if featured else (14 if compact else 15)
+    color = ACCENT if featured else INK
+    gap = 6 if compact else 12
+    weight = "normal" if compact else "bold"
+    rows = "".join(
+        _job_html(job, now, size=size, color=color, gap=gap, weight=weight)
+        for job in group
+    )
+    note_html = (
+        f'<p style="margin:4px 0 6px;font-size:13px;line-height:1.5;color:{MUTED};">'
+        f"{esc(note)}</p>"
+    )
+    heading = (
+        f'<h2 style="margin:0;font-size:17px;line-height:1.3;color:{INK};">'
+        f"{esc(title)} "
+        f'<span style="font-weight:normal;color:{MUTED};">({len(group)})</span></h2>'
+        f"{note_html}"
+    )
+    table = (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
+        f"{rows}</table>"
+    )
+    if featured:
+        # Sem título próprio: o h1 logo acima já diz "N vagas para você".
+        return (
+            f'<div style="background:{ACCENT_TINT};padding:10px 20px 8px;'
+            f'margin:0 -20px 32px;">{note_html}{table}</div>'
+        )
+    return f'<div style="margin:0 0 32px;">{heading}{table}</div>'
 
 
 def build_html(jobs: list[Job], now: datetime) -> str:
     esc = html.escape
-    sections: list[str] = []
-
-    for source, group in _group_by_source(jobs).items():
-        items: list[str] = []
-        for job in group:
-            details = " · ".join(esc(part) for part in _details(job))
-            items.append(
-                '<tr><td style="padding:10px 0;border-bottom:1px solid #e5e7eb;">'
-                f'<a href="{esc(job.url, quote=True)}" '
-                'style="color:#1d4ed8;font-weight:600;font-size:15px;'
-                f'text-decoration:none;">{esc(job.title)}</a>'
-                + (
-                    f'<div style="color:#4b5563;font-size:13px;margin-top:3px;">'
-                    f"{details}</div>"
-                    if details
-                    else ""
-                )
-                + "</td></tr>"
-            )
-        sections.append(
-            '<h2 style="font-size:16px;color:#111827;margin:24px 0 4px;">'
-            f"{esc(_source_name(source))} "
-            f'<span style="color:#6b7280;font-weight:400;">({len(group)})</span></h2>'
-            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
-            + "".join(items)
-            + "</table>"
-        )
-
-    total = len(jobs)
-    noun = "vaga nova" if total == 1 else "vagas novas"
+    title, sub = _headline(jobs, now)
+    sections = "".join(
+        _section_html(key, section_title, note, group, now)
+        for key, section_title, note, group in group_jobs(jobs, now)
+    )
     return (
         "<!DOCTYPE html>"
         '<html lang="pt-BR"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{esc(build_subject(jobs, now))}</title></head>"
-        '<body style="margin:0;padding:0;background:#f3f4f6;">'
-        '<div style="max-width:640px;margin:0 auto;padding:24px 16px;'
-        "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
-        'background:#ffffff;">'
-        '<h1 style="font-size:20px;color:#111827;margin:0 0 4px;">JobWatch ES</h1>'
-        f'<p style="color:#374151;margin:0;">{total} {noun} em '
-        f"{now:%d/%m/%Y} às {now:%H:%M}</p>"
-        + "".join(sections)
-        + '<p style="color:#9ca3af;font-size:12px;margin-top:32px;">'
-        "Enviado pelo seu monitor pessoal de vagas.</p>"
-        "</div></body></html>"
+        f'<body style="margin:0;padding:0;background:{PAGE_BG};">'
+        f'<div style="max-width:600px;margin:0 auto;padding:16px 0;">'
+        f'<div style="background:{SHEET_BG};padding:28px 20px 20px;'
+        f'font-family:{FONT};color:{INK};">'
+        f'<h1 style="margin:0;font-size:22px;line-height:1.25;color:{INK};">'
+        f"{esc(title)}</h1>"
+        f'<p style="margin:6px 0 28px;font-size:14px;line-height:1.5;color:{MUTED};">'
+        f"{esc(sub)}</p>"
+        f"{sections}"
+        f'<p style="margin:8px 0 0;padding-top:16px;border-top:1px solid {RULE};'
+        f'font-size:13px;line-height:1.5;color:{MUTED};">{esc(EXCLUDE_TIP)}<br>'
+        "JobWatch ES, rodando no seu celular.</p>"
+        "</div></div></body></html>"
     )
 
 
